@@ -27,13 +27,35 @@
   I caught it by manually testing over-limit quantities in the browser, then asked for the clamp
   to be removed, an inline warning added, and the server's 409 error shown clearly.
   Root cause: a bad instruction from me/Claude, not a Copilot bug.
+- **First UI was missing basics and locked me into a bill (found by using it):** Claude's first
+  version met the required rules, but when I used the app I could not leave a bill once I started
+  it, and there was no out-of-stock marking, no bill history and no way to remove an item. I caught
+  this by using the app like a shopkeeper, then asked for a discard button and those features in the
+  next round of changes.
+- **Layered stock protection (my own finding):** I removed only the first shortage check in
+  `createBill` and ran the tests myself; all 13 still passed, because the guarded SQL decrement and
+  the transaction rollback still rejected the bill. I later had Copilot repeat the experiment and it
+  got the same result. So the stock rule has two layers, and the tests do not tell them apart. For
+  example, no test checks the error message when several items are short at once.
 
 ## 4. What I wrote or checked myself
 
-- Tested the UI manually after the changes and noticed the quantity-clamping problem.
-- Decided the layout stays as tabs.
-- Ran npm install, test, and dev locally on Windows and fixed the PowerShell execution-policy error.
-- Fixed the nested-folder issue.
-- Created the GitHub repository and pushed it.
-- TODO(Vachan): code reading
-- TODO(Vachan): break-the-stock-check experiment
+- Decided the product requirements for the second round: a discard button, red out-of-stock
+  marking, bill history with details, archiving instead of deleting items, and a bill builder with
+  search, a selector, +/- buttons and typed quantities.
+- Tested the UI manually after the changes and noticed the quantity clamp, which contradicted the
+  task's "reject the whole bill" rule; I had it removed.
+- Looked at the dashboard layout and decided to keep the tabs.
+- Ran npm install, test and dev locally on Windows, fixed the PowerShell execution-policy error and
+  the nested-folder mistake, created the GitHub repository and pushed it.
+- Read `createBill` in `server/src/service.ts` and worked through how it works: one transaction so
+  a failed bill rolls back everything, duplicate lines merged before the stock check, and a second
+  `WHERE stock >= ?` guard on the decrement so stock can't go negative even if the first check is
+  removed. Also read why archiving keeps the item row (old bills still need it).
+- Broke the stock check on purpose to see if the tests catch it. I ran two attempts myself:
+  removing only the first shortage check (all 13 tests still passed), and removing the checks plus
+  the decrement call (5 tests failed, including archiving an item after a sale, because stock never
+  went down). Copilot then ran a third version at my request, with both checks removed but the
+  decrement kept: 3 tests failed ("rejects the WHOLE bill", the duplicate-lines test and the
+  exact-remaining-stock test), each expecting 409 but getting 201. After each experiment the file
+  was restored with `git restore`, and all 13 tests passed again.
