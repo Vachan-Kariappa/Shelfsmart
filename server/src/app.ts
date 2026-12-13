@@ -1,7 +1,17 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import type { DB } from "./db.js";
-import { HttpError, createBill, createItem, getSummary, listItems, updateItem } from "./service.js";
+import {
+  HttpError,
+  archiveItem,
+  createBill,
+  createItem,
+  getBill,
+  getSummary,
+  listBills,
+  listItems,
+  updateItem,
+} from "./service.js";
 
 export function createApp(db: DB, clock: () => Date = () => new Date()) {
   const app = express();
@@ -15,7 +25,19 @@ export function createApp(db: DB, clock: () => Date = () => new Date()) {
     if (!Number.isInteger(id)) throw new HttpError(400, "invalid id");
     res.json(updateItem(db, id, req.body));
   });
+  app.delete("/api/items/:id", (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) throw new HttpError(400, "invalid id");
+    archiveItem(db, id);
+    res.status(204).send();
+  });
   app.post("/api/bills", (req, res) => res.status(201).json(createBill(db, req.body, clock())));
+  app.get("/api/bills", (_req, res) => res.json(listBills(db)));
+  app.get("/api/bills/:id", (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) throw new HttpError(400, "invalid id");
+    res.json(getBill(db, id));
+  });
   app.get("/api/summary", (_req, res) => res.json(getSummary(db, clock())));
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -23,6 +23,7 @@ interface ItemRow {
   name: string;
   price_cents: number;
   stock: number;
+  archived?: number;
 }
 const toItem = (r: ItemRow): Item => ({
   id: r.id,
@@ -43,7 +44,7 @@ export function parseItemInput(body: any): { name: string; priceCents: number; s
 }
 
 export function listItems(db: DB): Item[] {
-  return (db.prepare("SELECT * FROM items ORDER BY name COLLATE NOCASE, id").all() as ItemRow[]).map(toItem);
+  return (db.prepare("SELECT * FROM items WHERE archived = 0 ORDER BY name COLLATE NOCASE, id").all() as ItemRow[]).map(toItem);
 }
 
 export function createItem(db: DB, input: unknown): Item {
@@ -57,10 +58,20 @@ export function createItem(db: DB, input: unknown): Item {
 export function updateItem(db: DB, id: number, input: unknown): Item {
   const v = parseItemInput(input);
   const info = db
-    .prepare("UPDATE items SET name = ?, price_cents = ?, stock = ? WHERE id = ?")
+    .prepare("UPDATE items SET name = ?, price_cents = ?, stock = ? WHERE id = ? AND archived = 0")
     .run(v.name, v.priceCents, v.stock, id);
   if (info.changes === 0) throw new HttpError(404, `item ${id} not found`);
   return { id, ...v };
+}
+
+export function archiveItem(db: DB, id: number): void {
+  const item = db.prepare("SELECT id, stock, archived FROM items WHERE id = ?").get(id) as
+    | { id: number; stock: number; archived: number }
+    | undefined;
+  if (!item) throw new HttpError(404, `item ${id} not found`);
+  if (item.archived === 1) throw new HttpError(404, `item ${id} not found`);
+  if (item.stock !== 0) throw new HttpError(409, "only out-of-stock items can be removed");
+  db.prepare("UPDATE items SET archived = 1 WHERE id = ?").run(id);
 }
 
 export interface BillLineInput {
@@ -111,7 +122,7 @@ export function createBill(db: DB, body: any, now: Date = new Date()): Bill {
 
     for (const [itemId, quantity] of wanted) {
       const item = getItem.get(itemId) as ItemRow | undefined;
-      if (!item) throw new HttpError(404, `item ${itemId} not found`);
+      if (!item || item.archived === 1) throw new HttpError(404, `item ${itemId} not found`);
       if (item.stock < quantity) {
         shortages.push({ itemId, name: item.name, requested: quantity, available: item.stock });
       }
@@ -157,6 +168,60 @@ export interface Summary {
   lowestStock: Item[];
 }
 
+export interface BillSummary {
+  id: number;
+  totalCents: number;
+  createdAt: string;
+  itemCount: number;
+}
+
+export interface BillDetailLine {
+  itemName: string;
+  unitPriceCents: number;
+  quantity: number;
+  lineTotalCents: number;
+}
+
+export interface BillDetail {
+  id: number;
+  totalCents: number;
+  createdAt: string;
+  lines: BillDetailLine[];
+}
+
+export function listBills(db: DB): BillSummary[] {
+  return (db.prepare(`
+    SELECT b.id, b.total_cents AS totalCents, b.created_at AS createdAt,
+           COALESCE(SUM(bl.quantity), 0) AS itemCount
+    FROM bills b
+    LEFT JOIN bill_lines bl ON bl.bill_id = b.id
+    GROUP BY b.id
+    ORDER BY b.created_at DESC, b.id DESC
+  `).all() as BillSummary[]).map((bill) => ({
+    id: bill.id,
+    totalCents: bill.totalCents,
+    createdAt: bill.createdAt,
+    itemCount: bill.itemCount,
+  }));
+}
+
+export function getBill(db: DB, id: number): BillDetail {
+  const bill = db.prepare(
+    "SELECT id, total_cents AS totalCents, created_at AS createdAt FROM bills WHERE id = ?",
+  ).get(id) as Omit<BillDetail, "lines"> | undefined;
+  if (!bill) throw new HttpError(404, `bill ${id} not found`);
+  const lines = (db.prepare(`
+    SELECT item_name AS itemName, unit_price_cents AS unitPriceCents, quantity
+    FROM bill_lines
+    WHERE bill_id = ?
+    ORDER BY id
+  `).all(id) as Omit<BillDetailLine, "lineTotalCents">[]).map((line) => ({
+    ...line,
+    lineTotalCents: line.unitPriceCents * line.quantity,
+  }));
+  return { ...bill, lines };
+}
+
 /** "Today" = the server's local calendar day. */
 export function getSummary(db: DB, now: Date = new Date()): Summary {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -166,7 +231,7 @@ export function getSummary(db: DB, now: Date = new Date()): Summary {
       "SELECT COALESCE(SUM(total_cents), 0) AS total, COUNT(*) AS n FROM bills WHERE created_at >= ? AND created_at < ?",
     )
     .get(start.toISOString(), end.toISOString()) as { total: number; n: number };
-  const low = db.prepare("SELECT * FROM items ORDER BY stock ASC, name COLLATE NOCASE, id LIMIT 5").all() as ItemRow[];
+  const low = db.prepare("SELECT * FROM items WHERE archived = 0 ORDER BY stock ASC, name COLLATE NOCASE, id LIMIT 5").all() as ItemRow[];
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,

@@ -132,3 +132,68 @@ describe("today's summary", () => {
     expect(res.body.lowestStock.map((i: any) => i.stock)).toEqual([0, 1, 3, 5, 8]);
   });
 });
+
+describe("soft deletion and bill history", () => {
+  it("blocks deletion when stock is greater than zero", async () => {
+    const id = await addItem("Book", 500, 2);
+    const res = await api.delete(`/api/items/${id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("only out-of-stock items can be removed");
+  });
+
+  it("allows deletion at zero stock and hides it from list and summary", async () => {
+    const id = await addItem("Pad", 300, 0);
+    expect((await api.delete(`/api/items/${id}`)).status).toBe(204);
+    expect((await api.get("/api/items")).body).toEqual([]);
+
+    const summary = await api.get("/api/summary");
+    expect(summary.body.lowestStock).toEqual([]);
+    expect((await api.post("/api/bills").send({ lines: [{ itemId: id, quantity: 1 }] })).status).toBe(404);
+  });
+
+  it("keeps old bill data readable after an item is archived", async () => {
+    const id = await addItem("Pen", 1000, 1);
+    const created = await api.post("/api/bills").send({ lines: [{ itemId: id, quantity: 1 }] });
+    expect(created.status).toBe(201);
+    expect((await api.delete(`/api/items/${id}`)).status).toBe(204);
+
+    const detail = await api.get(`/api/bills/${created.body.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.lines).toEqual([
+      { itemName: "Pen", unitPriceCents: 1000, quantity: 1, lineTotalCents: 1000 },
+    ]);
+  });
+
+  it("lists bills newest first and returns bill detail lines", async () => {
+    const id = await addItem("Tea", 2000, 10);
+    now = new Date(2026, 11, 12, 9, 0, 0);
+    const first = await api.post("/api/bills").send({ lines: [{ itemId: id, quantity: 2 }] });
+    now = new Date(2026, 11, 12, 10, 0, 0);
+    const second = await api.post("/api/bills").send({
+      lines: [
+        { itemId: id, quantity: 1 },
+      ],
+    });
+
+    const list = await api.get("/api/bills");
+    expect(list.status).toBe(200);
+    expect(list.body.map((bill: any) => bill.id)).toEqual([second.body.id, first.body.id]);
+    expect(list.body[0]).toEqual({
+      id: second.body.id,
+      totalCents: 2000,
+      createdAt: now.toISOString(),
+      itemCount: 1,
+    });
+
+    const detail = await api.get(`/api/bills/${first.body.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.lines).toEqual([
+      { itemName: "Tea", unitPriceCents: 2000, quantity: 2, lineTotalCents: 4000 },
+    ]);
+  });
+
+  it("returns 404 for missing and already archived items", async () => {
+    expect((await api.delete("/api/items/999")).status).toBe(404);
+    expect((await api.get("/api/bills/999")).status).toBe(404);
+  });
+});

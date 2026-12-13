@@ -12,7 +12,8 @@ export function openDb(file: string): DB {
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
       name        TEXT    NOT NULL,
       price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-      stock       INTEGER NOT NULL CHECK (stock >= 0)
+      stock       INTEGER NOT NULL CHECK (stock >= 0),
+      archived    INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS bills (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,5 +30,9 @@ export function openDb(file: string): DB {
     );
     CREATE INDEX IF NOT EXISTS idx_bills_created_at ON bills(created_at);
   `);
+  const itemColumns = db.prepare("PRAGMA table_info(items)").all() as { name: string }[];
+  if (!itemColumns.some((column) => column.name === "archived")) {
+    db.exec("ALTER TABLE items ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+  }
   return db;
 }

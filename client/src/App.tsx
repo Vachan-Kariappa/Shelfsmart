@@ -8,6 +8,8 @@ export function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"dashboard" | "items" | "bills">("dashboard");
+  const [openBuilder, setOpenBuilder] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -25,14 +27,31 @@ export function App() {
   }, [refresh]);
 
   return (
-    <main>
-      <h1>ShelfSmart</h1>
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand">ShelfSmart</div>
+        <nav className="tabs" aria-label="Main navigation">
+          <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>Dashboard</button>
+          <button className={tab === "items" ? "active" : ""} onClick={() => setTab("items")}>Items</button>
+          <button className={tab === "bills" ? "active" : ""} onClick={() => setTab("bills")}>Bills</button>
+        </nav>
+      </header>
       {error && <p className="error" role="alert">{error}</p>}
-      <SummaryPanel summary={summary} />
-      <div className="columns">
-        <BillPanel items={items} onSaved={refresh} />
-        <ItemsPanel items={items} onChanged={refresh} />
-      </div>
+      {tab === "dashboard" && (
+        <div>
+          <SummaryPanel summary={summary} />
+          <button className="dashboard-create" onClick={() => { setOpenBuilder(true); setTab("bills"); }}>Create bill</button>
+        </div>
+      )}
+      {tab === "items" && <ItemsPanel items={items} onChanged={refresh} />}
+      {tab === "bills" && (
+        <BillPanel
+          items={items}
+          onSaved={refresh}
+          initiallyOpen={openBuilder}
+          onBuilderOpened={() => setOpenBuilder(false)}
+        />
+      )}
     </main>
   );
 }

@@ -17,10 +17,30 @@ export interface Shortage {
   available: number;
 }
 
+export interface BillSummary {
+  id: number;
+  totalCents: number;
+  createdAt: string;
+  itemCount: number;
+}
+
+export interface BillDetail {
+  id: number;
+  totalCents: number;
+  createdAt: string;
+  lines: {
+    itemName: string;
+    unitPriceCents: number;
+    quantity: number;
+    lineTotalCents: number;
+  }[];
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public shortages: Shortage[] = [],
+    public status = 0,
   ) {
     super(message);
   }
@@ -33,7 +53,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, data.details?.shortages ?? []);
+  if (!res.ok) throw new ApiError(data.error ?? "Request failed", data.details?.shortages ?? [], res.status);
   return data as T;
 }
 
@@ -41,7 +61,10 @@ export const api = {
   items: () => call<Item[]>("/items"),
   addItem: (i: Omit<Item, "id">) => call<Item>("/items", "POST", i),
   editItem: (id: number, i: Omit<Item, "id">) => call<Item>(`/items/${id}`, "PUT", i),
+  removeItem: (id: number) => call<void>(`/items/${id}`, "DELETE"),
   createBill: (lines: { itemId: number; quantity: number }[]) => call<{ id: number; totalCents: number }>("/bills", "POST", { lines }),
+  bills: () => call<BillSummary[]>("/bills"),
+  bill: (id: number) => call<BillDetail>(`/bills/${id}`),
   summary: () => call<Summary>("/summary"),
 };
 
