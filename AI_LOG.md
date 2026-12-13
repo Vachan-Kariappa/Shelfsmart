@@ -3,12 +3,10 @@
 ## 1. Tools used, and for what
 
 - **Claude (Anthropic)** - built the first version of the project: architecture, Express/SQLite
-  backend, tests, React UI, and README.
-- **GitHub Copilot (agent mode)** - used to run git commands and push the repo to GitHub.
-- **GitHub Copilot (agent mode)** - used to implement the UI/feature changes: restyle, tabs,
-  discard bill, out-of-stock highlighting, archive/remove item, bill history, search and
-  quantity controls, and the over-stock quantity fix.
-- **Claude (Anthropic)** - drafted the Copilot prompts for the UI/feature work.
+  backend, tests, React UI, and README; drafted the Copilot prompts for the UI/feature work.
+- **GitHub Copilot (agent mode)** - ran git commands and pushed the repo to GitHub; implemented
+  the UI/feature changes (restyle, tabs, discard bill, out-of-stock highlighting, archive/remove
+  item, bill history, search and quantity controls) and the over-stock quantity fix.
 
 ## 2. Key prompts / instructions (3-5)
 
