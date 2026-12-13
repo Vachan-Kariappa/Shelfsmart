@@ -1,22 +1,17 @@
 # AI_LOG
 
-> DRAFT - Vachan: this is pre-filled from what actually happened while building, but you must
-> edit it so it is true for YOU. Replace every `TODO`. Delete this note when done.
-
 ## 1. Tools used, and for what
 
-- **Claude (Anthropic)** - generated the first version of the whole project: planning the
-  architecture, backend, tests, React UI, and the README.
-- TODO: add any other tool you used (Cursor, Copilot, ...), or say none.
+- **Claude (Anthropic)** - built the first version of the project: architecture, Express/SQLite
+  backend, tests, React UI, and README.
+- **GitHub Copilot (agent mode)** - used to run git commands and push the repo to GitHub.
 
 ## 2. Key prompts / instructions (3-5)
 
-TODO: paste YOUR real prompts. For example, the first one was the task email itself:
-
-1. "Here is the task from Bijasa [pasted the task brief]. Can you help me with this."
-2. TODO: e.g. a follow-up where you asked for a change (UI, validation, a new test...).
-3. TODO
-4. TODO
+1. "Here is the task from Bijasa [task brief pasted]. Can you help me with this."
+2. "I need UI changes: locked billing/discard, easier navigation UI using a reference image, red out-of-stock marking, bill history with details, remove item when out of stock, and bill creation with search, a selector, quantity +/- controls, and typing."
+3. not yet run
+4. "Push the current commit to GitHub using https://github.com/Vachan-Kariappa/Shelfsmart.git. Check git status and log, commit uncommitted changes if present, configure the origin if needed, rename the branch to main, and push it."
 
 ## 3. Where the AI was wrong or unsafe, and how it was caught/fixed
 
@@ -31,8 +26,8 @@ TODO: paste YOUR real prompts. For example, the first one was the task email its
 
 ## 4. What I wrote or checked myself
 
-TODO - be specific and truthful. Examples of things worth actually doing before you submit:
-- Read `createBill` in `server/src/service.ts` line by line and explain it in your own words.
-- Run the app, add items, try an over-stock bill, confirm stock didn't change.
-- Temporarily remove the stock check, confirm the "not enough stock" test fails, then restore it.
-- Changes you made (UI wording, validation, extra tests, etc.).
+- Ran npm install, test, and dev locally on Windows and fixed the PowerShell execution-policy error.
+- Created the GitHub repository and pushed it.
+- TODO(Vachan): testing
+- TODO(Vachan): code reading
+- TODO(Vachan): break-the-stock-check experiment
