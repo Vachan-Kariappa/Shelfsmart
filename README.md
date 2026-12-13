@@ -45,7 +45,7 @@ The SQLite file (`shelfsmart.db`) is created in `server/` on first run.
   rolls everything back. The decrement is also guarded (`UPDATE ... WHERE stock >= ?`) and `CHECK (stock >= 0)`
   exists on the table, so stock can't go negative even if the code is changed carelessly later.
 - **Duplicate lines are merged** before checking (`A x3` + `A x3` is checked as `A x6`).
-- **Money is stored as integer paise** (`priceCents`) to avoid floating-point errors.
+- **Money is stored as integer cents** (`priceCents`) to avoid floating-point errors.
 - **Bill lines snapshot the item name and price**, so later edits to an item don't change past bills.
 - **Soft delete preserves history**: items are archived, never hard-deleted, so old bill lines remain readable.
 - **Remove is restricted to zero stock**: the server rejects removal of stocked items.
